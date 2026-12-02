@@ -22,7 +22,12 @@ _TEXT = {
 }
 # Segoe UI has no letters beyond Latin, so a translated dialog asks for a family
 # that has them; a missing family lets Tk fall back instead of showing boxes.
-_FAMILIES = {"zh": "Microsoft YaHei", "ja": "Yu Gothic UI", "ko": "Malgun Gothic"}
+_FAMILIES = {
+    "zh-CN": "Microsoft YaHei",
+    "zh-TW": "Microsoft JhengHei",  # The smaller set of traditional forms.
+    "ja": "Yu Gothic UI",
+    "ko": "Malgun Gothic",
+}
 _lock = threading.Lock()
 _process: subprocess.Popen | None = None
 
@@ -74,12 +79,20 @@ def _text(tag: str) -> dict[str, str]:
     return text
 
 
+def _countdown(pattern: str, seconds: int) -> str:
+    """The countdown line; a translation that mistypes its placeholder still reads."""
+    try:
+        return pattern.format(seconds=seconds)
+    except (KeyError, IndexError, ValueError):
+        return _TEXT["consent_countdown"].format(seconds=seconds)
+
+
 def _show(seconds: int, tag: str) -> str:
     import ctypes
     import tkinter as tk
 
     text = _text(tag)
-    family = _FAMILIES.get(tag.split("-")[0].lower(), "Segoe UI")
+    family = _FAMILIES.get(tag) or _FAMILIES.get(tag.split("-")[0].lower(), "Segoe UI")
 
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)  # Sharp text on scaled displays.
@@ -124,7 +137,7 @@ def _show(seconds: int, tag: str) -> str:
         if left <= 0:
             finish("timeout")
             return
-        countdown.configure(text=text["consent_countdown"].format(seconds=left))
+        countdown.configure(text=_countdown(text["consent_countdown"], left))
         root.after(1000, tick, left - 1)
 
     tick(seconds)
